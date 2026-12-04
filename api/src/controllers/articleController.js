@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const Article = require('../models/Article');
+const { sanitizePlainText } = require('../utils/sanitize');
 
 const OPTIONAL_CREATE_FIELDS = [
   'excerpt',
@@ -152,13 +153,19 @@ async function addComment(req, res) {
     if (!isValidId(req.params.id)) {
       return res.status(400).json({ message: 'Некорректный идентификатор' });
     }
-    const text = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
-    if (!text) {
+    const rawText = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
+    if (!rawText) {
       return res.status(400).json({ message: 'Текст комментария обязателен' });
+    }
+    const text = sanitizePlainText(rawText);
+    if (!text) {
+      return res.status(400).json({
+        message: 'Текст комментария отклонён после очистки небезопасного HTML',
+      });
     }
     const rawAuthor =
       typeof req.body?.author === 'string' ? req.body.author.trim() : '';
-    const author = rawAuthor || 'Читатель';
+    const author = sanitizePlainText(rawAuthor) || 'Читатель';
 
     const newComment = {
       _id: new mongoose.Types.ObjectId(),

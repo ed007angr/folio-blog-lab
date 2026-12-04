@@ -95,6 +95,7 @@
 
 <script>
 import { BButton, BFormTextarea } from "bootstrap-vue-next";
+import DOMPurify from "dompurify";
 import { formatDate } from "../utils/formatDate.js";
 import avatar from "../assets/svg/avatar-placeholder.svg";
 
@@ -134,13 +135,21 @@ export default {
       return formatDate(dateValue);
     },
     submit() {
-      const text = this.draft.trim();
-      if (!text || this.submitting) {
+      const rawText = this.draft.trim();
+      if (!rawText || this.submitting) {
         return;
       }
+      const cleanText = DOMPurify.sanitize(rawText, {
+        ALLOWED_TAGS: [],
+        ALLOWED_ATTR: [],
+      }).trim();
+      const cleanAuthor = DOMPurify.sanitize(this.author.trim(), {
+        ALLOWED_TAGS: [],
+        ALLOWED_ATTR: [],
+      }).trim();
       this.$emit("add-comment", {
-        author: this.author.trim() || "Читатель",
-        text,
+        author: cleanAuthor || "Читатель",
+        text: cleanText || rawText,
       });
       this.draft = "";
     },
