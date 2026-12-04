@@ -1,10 +1,49 @@
 # Folio
 
-Редакционный блог на **Vue 3** и **Vite** (лабораторная №21). Корневое приложение собрано из однофайловых компонентов на Options API. Состояние живёт в `data()` каждого компонента. Vuex, Pinia и другие библиотеки состояния не используются.
+Редакционная блоговая платформа на **Vue 3**, **Vite** и **Node.js / Express + MongoDB** (лабораторные работы № 21, № 23, № 28, № 29, № 30, № 32). Корневое Vue-приложение использует `vue-router`, `bootstrap-vue-next` (Bootstrap 5) и `d3`.
 
-Приложение Angular той же темы лежит отдельно в каталоге `my-app`.
+Приложение Angular той же темы лежит отдельно в каталоге `my-app`, React — в `react-app`, Nuxt — в `nuxt-app`, серверная часть — в `api`.
 
-## Запуск Vue
+## Требования
+
+- **Node.js** (рекомендуется LTS / v20+) и **npm**
+- **MongoDB** (локальная служба на `mongodb://127.0.0.1:27017` для работы бэкенда `api/`)
+
+## Запуск серверной части (`api/`)
+
+REST API статей, комментариев и аналитики находится в каталоге `api` (Express, Mongoose, MongoDB). Перед запуском убедитесь, что локальная служба MongoDB запущена.
+
+```bash
+cd api
+npm install
+copy .env.example .env
+npm run seed
+npm run dev
+```
+
+На macOS/Linux вместо `copy .env.example .env` используйте `cp .env.example .env`. По умолчанию сервер читает `PORT=4000` и `MONGODB_URI=mongodb://127.0.0.1:27017/folio` из `api/.env` и запускается на `http://localhost:4000`.
+
+- `npm run seed` — идемпотентно заполняет коллекцию статей в базе `folio` демонстрационными публикациями.
+- `npm run dev` — запуск в режиме разработки (`nodemon src/server.js`).
+- `npm start` — запуск без `nodemon` (`node src/server.js`).
+
+Основные эндпоинты API:
+
+| Метод | URL | Назначение |
+| --- | --- | --- |
+| GET | `/api/health` | проверка состояния сервера |
+| GET | `/api/articles` | список статей |
+| GET | `/api/articles/:id` | получение статьи с комментариями |
+| POST | `/api/articles` | создание статьи |
+| PUT | `/api/articles/:id` | обновление статьи |
+| DELETE | `/api/articles/:id` | удаление статьи |
+| POST | `/api/articles/:id/like` | увеличение счётчика лайков |
+| POST | `/api/articles/:id/comments` | добавление комментария (`{ author, text }`) |
+| GET | `/api/analytics/top-articles` | агрегация MongoDB (`aggregate`) топ-статей по лайкам и рейтингу |
+
+Подробности — в [`api/README.md`](api/README.md).
+
+## Запуск клиентской части (`src/`)
 
 Из корня репозитория:
 
@@ -13,29 +52,59 @@ npm install
 npm run dev
 ```
 
-Vite печатает локальный адрес в терминале. Обычно это http://localhost:5173.
+Vite запускает приложение на `http://localhost:5173` и проксирует запросы `/api/*` на `http://localhost:4000` (в `dev` и `preview`).
 
-Сборка без dev-сервера:
+Основные маршруты клиентского приложения:
+
+- `/` — главная лента публикаций (`ArticleList`, `ArticleCard`, `LikeButton`)
+- `/articles/:id` — страница статьи (`ArticleDetailView`, кнопка лайка и форма комментирования `CommentSection`)
+- `/stats` — страница «Статистика» (`StatsView`, интерактивная горизонтальная столбчатая диаграмма на **D3.js** по данным `/api/analytics/top-articles`)
+
+Сборка production-бандла и локальный предпросмотр:
 
 ```bash
 npm run build
+npm run preview
 ```
 
-## Компоненты Vue
+## Тестирование (лабораторная № 29)
 
-Родитель `App.vue` показывает шапку, ленту и обсуждение. Список комментариев хранится в `data()` корня и передаётся вниз через props. Новый текст приходит обратно через `$emit` и сразу появляется в списке.
+### Unit-тесты (Jest + `@vue/test-utils`)
 
-| Компонент | Назначение | Props | Событие наверх | Локальное состояние |
-| --- | --- | --- | --- | --- |
-| `ArticleCard.vue` | карточка статьи и кнопка Like со счётчиком | `article` — `Object`, `required` | `$emit('like', articleId)` по `@click` | `likes`, `liked` в `data()` |
-| `ArticleList.vue` | коллекция статей, `v-for` с `:key` | передаёт объект статьи в карточку | слушает `like` и показывает заголовок отмеченного материала | `articles`, `lastReaction` в `data()` |
-| `CommentSection.vue` | форма с `v-model` и список комментариев | `comments` — `Array`, `required` | `$emit('add-comment', text)` | `draft`, `focused` в `data()` |
+Запуск модульных тестов из корня репозитория:
 
-Пустой текст комментария и пустой список разбираются через `v-if` / `v-else`.
+```bash
+npm run test:unit
+```
 
-## Angular
+Тесты расположены в `tests/unit/`:
 
-Лабораторная на Angular остаётся в `my-app`:
+- `formatDate.spec.js` — проверка форматирования относительного времени (`"just now"`, `"2 hours ago"`, дни, даты UTC) и невалидных значений;
+- `LikeButton.spec.js` — проверка начального счётчика, доступных атрибутов (`aria-pressed`, `aria-label`), увеличения на 1 и события `like` при клике;
+- `CommentSection.spec.js` — проверка пустого состояния, валидации пустого ввода, отправки формы и очистки поля комментария;
+- `ArticleDetailView.spec.js` — проверка загрузки статьи, отправки комментария, лайка и обработки ошибок с мокированием `src/services/api.js` через `jest.mock()`.
+
+### E2E-тесты (Playwright)
+
+При первом запуске установите браузер Chromium для Playwright:
+
+```bash
+npx playwright install chromium
+```
+
+Запуск сквозного теста из корня репозитория:
+
+```bash
+npm run test:e2e
+```
+
+Playwright автоматически поднимает Vite dev-сервер на `http://127.0.0.1:4174` и выполняет сценарий `tests/e2e/commenting.spec.js` («Комментирование статьи»): переход с `/` на страницу статьи, ввод автора и текста комментария, нажатие кнопки «Отправить» и проверка появления нового комментария в списке под статьёй. Сетевые запросы `/api/**` перехватываются и мокируются через `page.route()`, поэтому запущенный бэкенд и MongoDB для E2E-прогона не требуются. HTML-отчёт сохраняется в `playwright-report/`.
+
+## Другие лабораторные в репозитории
+
+### Angular
+
+Лабораторная на Angular находится в `my-app`:
 
 ```bash
 cd my-app
@@ -43,11 +112,11 @@ npm install
 npm start
 ```
 
-Приложение откроется по адресу http://localhost:4200.
+Приложение откроется по адресу `http://localhost:4200`.
 
-## React
+### React
 
-Лабораторная №22 лежит в каталоге `react-app`: тот же блог Folio, фильтр тегов на Redux Toolkit. Активный тег и список статей хранятся в `src/store`, компоненты читают их через `useSelector` и `useDispatch`.
+Лабораторная № 22 лежит в каталоге `react-app`: блог Folio с фильтром тегов на Redux Toolkit.
 
 ```bash
 cd react-app
@@ -55,11 +124,9 @@ npm install
 npm run dev
 ```
 
-Адрес обычно http://localhost:5173. Если порт занят, Vite выберет следующий свободный и напечатает его в терминале.
+### Nuxt
 
-## Nuxt
-
-Лабораторная №25 лежит в каталоге `nuxt-app`. Главная страница рендерится на сервере, страницы статей собраны статически.
+Лабораторная № 25 лежит в каталоге `nuxt-app` (подробности — в [`nuxt-app/README.md`](nuxt-app/README.md)).
 
 ```bash
 cd nuxt-app
@@ -68,45 +135,19 @@ npm run build
 npm run start
 ```
 
-Приложение откроется по адресу http://localhost:3000. Подробности — в [`nuxt-app/README.md`](nuxt-app/README.md).
+Приложение откроется по адресу `http://localhost:3000`.
 
-## API
+### Лабораторная № 23 — Bootstrap
 
-Лабораторная №28 — REST API статей в каталоге `api` (Express, Mongoose, MongoDB). Нужна запущенная локальная MongoDB.
+Корневое Vue-приложение стилизовано с помощью **bootstrap-vue-next** (Bootstrap 5), подключённого в `src/main.js` через `createBootstrap()`. Лента статей построена на сетке `BContainer`, `BRow`, `BCol`, а элементы интерфейса используют `BButton`, `BCard` и `BFormTextarea`.
 
-```bash
-cd api
-npm install
-copy .env.example .env
-npm run dev
-```
+## Отчёты
 
-Сервер откроется по адресу http://localhost:4000. Эндпоинты: `/api/articles`. Подробности — в [`api/README.md`](api/README.md).
-
-## Лабораторная №23 — Bootstrap
-
-Корневое Vue-приложение стилизовано одной библиотекой **bootstrap-vue-next** (Bootstrap 5). Vuetify и другие UI-наборы не подключены. Плагин регистрируется в `src/main.js` через `createBootstrap()`.
-
-Запуск из корня репозитория:
-
-```bash
-npm install
-npm run dev
-```
-
-Лента статей — сетка Bootstrap: `BContainer`, `BRow`, `BCol`. На широком экране (`lg`) карточки стоят в 3 колонки, на планшете (`md`) — в 2, на телефоне (`cols="12"`) — в 1. Кнопки, карточки статей и поле комментария заменены на `BButton`, `BCard` и `BFormTextarea`. Счётчик Like, `v-model` комментария, список через `v-for` и пустое состояние через `v-if` / `v-else` сохранены. Состояние по-прежнему в `data()`, без Pinia и Vuex.
-
-## Отчёт
-
-PDF лабораторной №21: [`report-lab21/explanatory_note.pdf`](report-lab21/explanatory_note.pdf).
-
-PDF лабораторной №22: [`report-lab22/explanatory_note.pdf`](report-lab22/explanatory_note.pdf).
-
-PDF лабораторной №23: [`report-lab23/explanatory_note.pdf`](report-lab23/explanatory_note.pdf).
-
-PDF лабораторной №25: [`report-lab25/explanatory_note.pdf`](report-lab25/explanatory_note.pdf).
-
-PDF лабораторной №28: [`report-lab28/explanatory_note.pdf`](report-lab28/explanatory_note.pdf).
+- PDF лабораторной № 21: [`report-lab21/explanatory_note.pdf`](report-lab21/explanatory_note.pdf)
+- PDF лабораторной № 22: [`report-lab22/explanatory_note.pdf`](report-lab22/explanatory_note.pdf)
+- PDF лабораторной № 23: [`report-lab23/explanatory_note.pdf`](report-lab23/explanatory_note.pdf)
+- PDF лабораторной № 25: [`report-lab25/explanatory_note.pdf`](report-lab25/explanatory_note.pdf)
+- PDF лабораторной № 28: [`report-lab28/explanatory_note.pdf`](report-lab28/explanatory_note.pdf)
 
 ## Репозиторий
 

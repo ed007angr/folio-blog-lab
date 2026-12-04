@@ -4,3 +4,5 @@ dist/
 *.local
 tmp/
 *.log
+playwright-report/
+test-results/
