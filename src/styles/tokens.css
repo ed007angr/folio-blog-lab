@@ -3,13 +3,50 @@
   --bs-body-color: #1c1917;
   --bs-body-font-family: Inter, system-ui, sans-serif;
   --bs-secondary-color: #57534e;
+  --bs-secondary-rgb: 87, 83, 78;
   --folio-green: #0f3d3a;
   --folio-green-hover: #0a2e2c;
+  --folio-focus: #0f766e;
   --folio-serif: "Playfair Display", Georgia, serif;
 }
 
 body {
   background-color: var(--bs-body-bg);
+}
+
+:focus-visible,
+.btn:focus-visible,
+a.btn:focus-visible,
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 3px solid var(--folio-focus) !important;
+  outline-offset: 2px;
+}
+
+.folio-nav :focus-visible {
+  outline: 3px solid #f7f3ee !important;
+  outline-offset: 2px;
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 2000;
+  padding: 0.65rem 1rem;
+  background-color: #ffffff;
+  color: var(--folio-green);
+  font-weight: 600;
+  text-decoration: none;
+  border: 2px solid var(--folio-green);
+  border-radius: 0.375rem;
+}
+
+.skip-link:focus {
+  left: 1rem;
+  top: 1rem;
 }
 
 .btn-primary {
@@ -19,12 +56,36 @@ body {
   --bs-btn-hover-border-color: var(--folio-green-hover);
   --bs-btn-active-bg: var(--folio-green-hover);
   --bs-btn-active-border-color: var(--folio-green-hover);
-  --bs-btn-disabled-bg: #c4ccc8;
-  --bs-btn-disabled-border-color: #c4ccc8;
+  --bs-btn-disabled-bg: #57534e;
+  --bs-btn-disabled-border-color: #57534e;
   --bs-btn-color: #fff;
   --bs-btn-hover-color: #fff;
   --bs-btn-active-color: #fff;
+  --bs-btn-disabled-color: #fff;
   --bs-btn-focus-shadow-rgb: 15, 61, 58;
+}
+
+.btn-outline-secondary {
+  --bs-btn-color: #44403c;
+  --bs-btn-border-color: #57534e;
+  --bs-btn-hover-color: #fff;
+  --bs-btn-hover-bg: #44403c;
+  --bs-btn-hover-border-color: #44403c;
+  --bs-btn-active-color: #fff;
+  --bs-btn-active-bg: #44403c;
+  --bs-btn-active-border-color: #44403c;
+}
+
+.btn-danger {
+  --bs-btn-bg: #b91c1c;
+  --bs-btn-border-color: #b91c1c;
+  --bs-btn-hover-bg: #991b1b;
+  --bs-btn-hover-border-color: #991b1b;
+  --bs-btn-active-bg: #991b1b;
+  --bs-btn-active-border-color: #991b1b;
+  --bs-btn-color: #fff;
+  --bs-btn-hover-color: #fff;
+  --bs-btn-active-color: #fff;
 }
 
 .folio-nav {

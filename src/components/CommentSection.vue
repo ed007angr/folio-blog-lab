@@ -1,37 +1,92 @@
 <template>
-  <section>
-    <h2 class="folio-serif h3 mb-2">Обсуждение</h2>
+  <section id="comments" aria-labelledby="comments-heading">
+    <h2 id="comments-heading" class="folio-serif h3 mb-2">Обсуждение</h2>
     <p class="text-secondary mb-3 col-lg-8">
-      Короткий отклик к материалам ленты. Новый текст уходит родителю и появляется в списке.
+      Оставьте отклик к публикации. Новый комментарий сохраняется и сразу появляется в списке.
     </p>
-    <form class="mb-3" @submit.prevent="submit">
+    <form class="mb-4" @submit.prevent="submit">
       <div class="d-flex align-items-start gap-3">
-        <img class="folio-avatar" :src="avatar" alt="" width="48" height="48" />
+        <img
+          class="folio-avatar"
+          :src="avatar"
+          alt=""
+          aria-hidden="true"
+          width="48"
+          height="48"
+        />
         <div class="flex-grow-1">
-          <BFormTextarea
-            v-model="draft"
-            rows="3"
-            placeholder="Напишите комментарий…"
-            aria-label="Текст комментария"
-            :class="{ 'border-success': focused }"
-            @focus="onFocus"
-            @blur="onBlur"
-            @keydown.enter.exact.prevent="submit"
-          />
+          <div class="mb-2">
+            <label for="comment-author" class="form-label small fw-medium mb-1">
+              Имя (необязательно)
+            </label>
+            <input
+              id="comment-author"
+              v-model="author"
+              type="text"
+              class="form-control form-control-sm"
+              placeholder="Читатель"
+              autocomplete="name"
+            />
+          </div>
+          <div>
+            <label for="comment-text" class="form-label small fw-medium mb-1">
+              Ваш комментарий
+            </label>
+            <BFormTextarea
+              id="comment-text"
+              v-model="draft"
+              rows="3"
+              placeholder="Напишите комментарий…"
+              aria-describedby="comment-hint"
+              :class="{ 'border-success': focused }"
+              @focus="onFocus"
+              @blur="onBlur"
+              @keydown.enter.exact.prevent="submit"
+            />
+          </div>
           <div class="d-flex justify-content-between align-items-center gap-3 mt-2">
-            <span v-if="!draft.trim()" class="small text-secondary">Введите текст, чтобы отправить</span>
-            <span v-else class="small folio-ready">Можно отправить</span>
-            <BButton type="submit" variant="primary" :disabled="!draft.trim()">
-              Post
+            <span
+              id="comment-hint"
+              aria-live="polite"
+              class="small"
+              :class="draft.trim() ? 'folio-ready' : 'text-secondary'"
+            >
+              {{
+                submitting
+                  ? "Отправка комментария…"
+                  : draft.trim()
+                    ? "Можно отправить"
+                    : "Введите текст, чтобы отправить"
+              }}
+            </span>
+            <BButton
+              type="submit"
+              variant="primary"
+              :disabled="!draft.trim() || submitting"
+            >
+              Отправить
             </BButton>
           </div>
         </div>
       </div>
     </form>
-    <ul v-if="comments.length" class="list-unstyled d-flex flex-column gap-2 mb-0">
-      <li v-for="comment in comments" :key="comment.id" class="bg-white border rounded-3 p-3">
-        <span class="d-block small fw-semibold mb-1">{{ comment.author }}</span>
-        <p class="mb-0">{{ comment.text }}</p>
+    <ul
+      v-if="comments.length"
+      class="list-unstyled d-flex flex-column gap-2 mb-0"
+      aria-live="polite"
+    >
+      <li
+        v-for="(comment, index) in comments"
+        :key="comment._id || comment.id || index"
+        class="bg-white border rounded-3 p-3"
+      >
+        <div class="d-flex justify-content-between align-items-baseline gap-2 mb-1">
+          <span class="small fw-semibold">{{ comment.author || "Читатель" }}</span>
+          <span v-if="comment.createdAt" class="small text-secondary">
+            {{ formatCommentDate(comment.createdAt) }}
+          </span>
+        </div>
+        <p class="mb-0 folio-comment-text">{{ comment.text }}</p>
       </li>
     </ul>
     <p v-else class="text-secondary mb-0">Пока нет комментариев</p>
@@ -40,6 +95,7 @@
 
 <script>
 import { BButton, BFormTextarea } from "bootstrap-vue-next";
+import { formatDate } from "../utils/formatDate.js";
 import avatar from "../assets/svg/avatar-placeholder.svg";
 
 export default {
@@ -53,10 +109,15 @@ export default {
       type: Array,
       required: true,
     },
+    submitting: {
+      type: Boolean,
+      default: false,
+    },
   },
   emits: ["add-comment"],
   data() {
     return {
+      author: "",
       draft: "",
       focused: false,
       avatar,
@@ -69,12 +130,18 @@ export default {
     onBlur() {
       this.focused = false;
     },
+    formatCommentDate(dateValue) {
+      return formatDate(dateValue);
+    },
     submit() {
       const text = this.draft.trim();
-      if (!text) {
+      if (!text || this.submitting) {
         return;
       }
-      this.$emit("add-comment", text);
+      this.$emit("add-comment", {
+        author: this.author.trim() || "Читатель",
+        text,
+      });
       this.draft = "";
     },
   },
@@ -94,5 +161,9 @@ export default {
 .folio-ready {
   color: var(--folio-green);
   font-weight: 600;
+}
+
+.folio-comment-text {
+  overflow-wrap: anywhere;
 }
 </style>
